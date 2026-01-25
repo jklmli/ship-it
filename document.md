@@ -1,0 +1,50 @@
+---
+description: Add comprehensive documentation for the current branch.
+allowed-tools: Bash(git:*)
+model: opus
+---
+
+## Context
+
+- Source branch: !`git branch --show-current`
+- Git status: !`git status --short`
+- Commits since main: !`git log main..HEAD --oneline`
+- Full diff against main: !`git diff main...HEAD --stat`
+
+## Task
+
+Write and commit documentation clearly explaining the full scope of the current branch's changes.  
+
+### Steps
+
+1. **Validate the source branch**
+   - Ensure no uncommitted changes or merge conflicts
+   - Confirm it is up to date with `main`
+
+2. **Analyze the diff**
+   - Study all changes between source branch and `main`
+   - Form a clear understanding of the final intended state
+
+1. **Write documentation**
+    - Write changelog and knowledge-base entries covering the full scope of the current branch's changes.
+
+### Rules
+
+#### Changelog Format
+
+**Index entry** (`/docs/changelog/index.md`):
+- Add or update the summary line for today's date
+- Keep it brief - one sentence covering what changed
+
+**Detail entry** (`/docs/changelog/YYYY-MM-DD.md`):
+- Add a detailed subsection representing this entire branch.
+- Include specifics about what changed, why it matters.
+
+#### What Counts as "New Information"
+
+Update knowledge-base with anything learned since its last update that would be useful to remember:
+- Facts about the company, products, or strategy
+- Process discoveries or refinements
+- Technical decisions or conventions
+
+The scope is: everything since the last commit that touched knowledge-base files. This may span multiple work sessions. If there are no new learnings, changelog alone is sufficient.
