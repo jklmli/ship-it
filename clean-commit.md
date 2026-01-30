@@ -49,7 +49,5 @@ Reimplement the current branch on a new branch with a clean, narrative-quality g
 
 ### Rules
 
-- Never add yourself as an author or contributor
-- Never include "Generated with Claude Code" or "Co-Authored-By" lines in commits
 - The end state of the clean branch must be identical to the source branch, aside from the changelog and knowledge base update.
-
+- Write commits in the style of "conventional commits".
