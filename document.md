@@ -13,7 +13,7 @@ model: opus
 
 ## Task
 
-Write and commit documentation clearly explaining the full scope of the current branch's changes.  
+Write and commit documentation clearly explaining the full scope of the current branch's changes.
 
 ### Steps
 
@@ -22,10 +22,11 @@ Write and commit documentation clearly explaining the full scope of the current 
    - Confirm it is up to date with `main`
 
 2. **Analyze the diff**
-   - Study all changes between source branch and `main`
+   - Run `git diff main...HEAD` to study the **net diff** between the branch and `main`
    - Form a clear understanding of the final intended state
+   - IMPORTANT: Document the net result of changes, NOT a commit-by-commit narrative. The diff against main is the only thing that matters — intermediate implementation steps, refactors, or fixups within the branch are irrelevant.
 
-1. **Write documentation**
+3. **Write documentation**
     - Write changelog and knowledge-base entries covering the full scope of the current branch's changes.
 
 ### Rules
@@ -38,7 +39,8 @@ Write and commit documentation clearly explaining the full scope of the current 
 
 **Detail entry** (`/docs/changelog/YYYY-MM-DD.md`):
 - Add a detailed subsection representing this entire branch.
-- Include specifics about what changed, why it matters.
+- Describe features and changes as they exist in the final state, not how they were built.
+- Focus on what changed, why it matters, and key design decisions — not implementation minutiae like ref names, effect sequencing, or internal variable plumbing.
 
 #### What Counts as "New Information"
 
