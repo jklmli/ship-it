@@ -1,5 +1,6 @@
 ---
-description: Reimplement the current branch on a new branch with a clean, narrative-quality git commit history
+name: clean-commit
+description: Reimplement the current branch on a new branch with a clean, narrative-quality git commit history. Use when the user asks to "clean up commits", "rewrite history", "clean commit", "create a clean branch", or wants to restructure a branch's commit history for reviewer comprehension.
 argument-hint: [new-branch-name]
 allowed-tools: Bash(git:*), Bash(gh pr create:*)
 model: opus

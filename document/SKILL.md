@@ -1,5 +1,6 @@
 ---
-description: Add comprehensive documentation for the current branch.
+name: document
+description: Add comprehensive documentation for the current branch's changes including changelog and knowledge-base entries. Use when the user asks to "document changes", "write changelog", "document branch", "update documentation", or wants to capture what changed on a branch and why.
 allowed-tools: Bash(git:*)
 model: opus
 ---

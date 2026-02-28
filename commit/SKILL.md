@@ -1,3 +1,10 @@
+---
+name: commit
+description: Package current changes into well-structured commits with changelog updates. Use when the user asks to "commit", "package changes", "create commits", "split commits", or wants to organize staged/unstaged changes into logical, dependency-ordered commits with conventional commit messages.
+allowed-tools: Bash(git:*)
+model: opus
+---
+
 # Commit
 
 Package current changes into well-structured commits with changelog updates.
@@ -101,9 +108,9 @@ git log -1 --format="%H %ci" -- docs/knowledge-base/ docs/crm/
      - Update `/docs/changelog/index.md` with a one-line summary under today's date
      - Update `/docs/changelog/YYYY-MM-DD.md` with detailed notes
    - **Knowledge-base:** Review what you've learned since the last knowledge-base update.
-     - Company info → `/docs/knowledge-base/company.md`
-     - People info → `/docs/crm/<person>/<person>.md`
-     - Process/style refinements → appropriate file
+     - Company info -> `/docs/knowledge-base/company.md`
+     - People info -> `/docs/crm/<person>/<person>.md`
+     - Process/style refinements -> appropriate file
    - Commit all together (changes + changelog + knowledge-base updates)
 
 2. Repeat for each commit in the sequence.
@@ -125,10 +132,10 @@ If packaging 3 commits:
 
 1. **Commit 1:** `docs: add parser context to context.md`
    - Files: `notes/context.md`, `docs/changelog/index.md`, `docs/changelog/2025-12-18.md`
-   
+
 2. **Commit 2:** `feat: create parser design note`
    - Files: `notes/parser.md`, `docs/changelog/index.md`, `docs/changelog/2025-12-18.md`
-   
+
 3. **Commit 3:** `docs: update Alex CRM with review ownership`
    - Files: `docs/crm/alex/alex.md`, `docs/changelog/index.md`, `docs/changelog/2025-12-18.md`
 
@@ -173,4 +180,3 @@ Not just:
 ```
 chore: remove footers from notes
 ```
-
