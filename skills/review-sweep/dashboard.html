@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review Sweep Convergence</title>
+<style>
+  :root { --bg:#f8fafc; --panel:#ffffff; --border:#e2e8f0; --text:#0f172a; --dim:#64748b; --faint:#94a3b8;
+          --blocker:#dc2626; --major:#f59e0b; --minor:#3b82f6; --good:#16a34a;
+          --amber-50:#fffbeb; --amber-100:#fef3c7; --amber-200:#fde68a; --amber-500:#f59e0b; --amber-700:#b45309;
+          --sans:'Soehne', system-ui, -apple-system, "Segoe UI", sans-serif;
+          --mono:'Soehne Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text);
+         font:13px/1.5 var(--sans); -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  h1 { font-size:15px; font-weight:600; margin:0; letter-spacing:-0.01em; }
+  h2 { font-size:11px; font-weight:500; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin:0 0 10px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px;
+           box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .logo { width:24px; height:24px; border-radius:6px; background:var(--amber-500); color:#fff;
+          display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  #status { padding:2px 10px; border-radius:999px; font-weight:600; font-size:11px; }
+  .converged { background:#dcfce7; color:#15803d; }
+  .converging { background:var(--amber-100); color:var(--amber-700); }
+  .flat { background:#f1f5f9; color:var(--dim); }
+  .diverging { background:#fee2e2; color:#b91c1c; }
+  #pulse { width:8px; height:8px; border-radius:50%; background:var(--faint); transition:background .3s; }
+  #pulse.hot { background:var(--good); box-shadow:0 0 6px rgba(22,163,74,.5); }
+  #pulse.live { background:var(--good); animation:breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 0%,100% { box-shadow:0 0 2px rgba(22,163,74,.4); opacity:.6 } 50% { box-shadow:0 0 8px rgba(22,163,74,.6); opacity:1 } }
+  #live { display:none; background:var(--amber-50); border:1px solid var(--amber-200); border-radius:8px;
+          padding:8px 12px; margin-bottom:16px; font-size:12.5px; color:#78350f; }
+  #live .phase { color:var(--amber-700); font-weight:600; }
+  #live .dim { color:#a16207; opacity:.75; }
+  .meta { color:var(--dim); font-size:11.5px; }
+  header .meta { margin-left:auto; }
+  #counts { display:flex; gap:32px; margin-bottom:16px; padding:4px 2px 0; }
+  .count { text-align:left; }
+  .count b { display:block; font-size:22px; font-weight:600; letter-spacing:-0.02em; font-family:var(--sans); }
+  .count span { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  .b b { color:var(--blocker); } .m b { color:var(--major); } .n b { color:var(--minor); }
+  svg { width:100%; height:auto; display:block; }
+  .bar { transition: y .5s ease, height .5s ease, x .5s ease, width .5s ease, opacity .5s ease; }
+  .axis { stroke:var(--border); stroke-width:1; }
+  .lbl { fill:var(--faint); font-size:10px; font-family:var(--mono); }
+  .proj { stroke:var(--good); stroke-width:1.5; stroke-dasharray:5 4; fill:none; }
+  #filewarn { display:none; border:1px solid var(--amber-200); background:var(--amber-50); color:#78350f;
+              border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+  #filewarn code { background:#fff; border:1px solid var(--amber-200); padding:2px 6px; border-radius:4px; font-family:var(--mono); font-size:11.5px; }
+  .heatcell { transition: fill .4s ease; }
+  .legend span { margin-right:14px; font-size:11px; color:var(--dim); }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px) { .grid2 { grid-template-columns:1fr; } }
+  #feed { max-height:280px; overflow-y:auto; }
+  .frow { display:flex; gap:10px; align-items:baseline; padding:4px 0; border-bottom:1px solid #f1f5f9; font-size:12px; }
+  .frow:last-child { border-bottom:none; }
+  .ftime { color:var(--dim); white-space:nowrap; font-size:11px; min-width:170px; font-family:var(--mono); }
+  .chip { display:inline-block; padding:1px 8px; border-radius:999px; font-size:10.5px; font-weight:600; white-space:nowrap; }
+  .chip.fix { background:#dcfce7; color:#15803d; }
+  .chip.review { background:#dbeafe; color:#1d4ed8; }
+  .chip.progress { background:var(--amber-100); color:var(--amber-700); }
+  .chip.escalation { background:#ffedd5; color:#c2410c; }
+  .chip.audit { background:#ede9fe; color:#6d28d9; }
+  .chip.sweep { background:#dbeafe; color:#1d4ed8; }
+  .chip.bootstrap { background:#f1f5f9; color:var(--dim); }
+  .chip.redesign { background:var(--amber-100); color:var(--amber-700); }
+  .chip.other { background:#f1f5f9; color:var(--dim); }
+  .fdetail { overflow:hidden; text-overflow:ellipsis; }
+  .fdetail .dim, #feednote { color:var(--dim); font-weight:400; text-transform:none; letter-spacing:0; }
+  table.sweeps { width:100%; border-collapse:collapse; font-size:12px; }
+  table.sweeps th { text-align:left; font-size:10.5px; font-weight:500; color:var(--dim); text-transform:uppercase;
+                    letter-spacing:.07em; padding:4px 8px; border-bottom:1px solid var(--border); }
+  table.sweeps td { padding:5px 8px; border-bottom:1px solid #f1f5f9; }
+  table.sweeps tr:last-child td { border-bottom:none; }
+  table.sweeps tr:hover td { background:#f8fafc; }
+  td.num, th.num { text-align:right; font-family:var(--mono); font-size:11px; }
+  td.range { font-family:var(--mono); font-size:11px; color:var(--dim); }
+  .gate-pass { color:var(--good); font-weight:600; }
+  .gate-skip { color:var(--faint); }
+  .pos { color:var(--good); } .neg { color:var(--blocker); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="filewarn">
+  <b>Live updates need HTTP, not file://.</b><br>
+  Run: <code>python3 review_sweep.py serve</code> from the review-sweep skill directory<br>
+  Then open: <code id="alturl"></code>
+</div>
+
+<header>
+  <div class="logo">R</div>
+  <h1 id="title">Review Sweep Convergence</h1>
+  <div id="pulse"></div>
+  <span id="status" class="flat">—</span>
+  <span class="meta" id="updated">waiting for data…</span>
+</header>
+
+<div id="live"></div>
+
+<div id="counts">
+  <div class="count b"><b id="cB">–</b><span>Blocker</span></div>
+  <div class="count m"><b id="cM">–</b><span>Major</span></div>
+  <div class="count n"><b id="cN">–</b><span>Minor</span></div>
+  <div class="count"><b id="cT">–</b><span>Total open</span></div>
+  <div class="count"><b id="cEta">–</b><span>ETA (sweeps)</span></div>
+</div>
+
+<div class="panel">
+  <h2>Activity <span id="feednote"></span></h2>
+  <div id="feed"></div>
+</div>
+
+<div class="panel">
+  <h2>Open findings by severity per sweep</h2>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--blocker)"></span>Blocker</span>
+    <span><span class="sw" style="background:var(--major)"></span>Major</span>
+    <span><span class="sw" style="background:var(--minor)"></span>Minor</span>
+    <span><span class="sw" style="background:transparent;border:1px dashed var(--good)"></span>projection at current close rate</span>
+    <span style="color:var(--amber-500)">▲ discovery event (bootstrap / audit tranche)</span>
+  </div>
+  <svg id="conv" viewBox="0 0 800 260"></svg>
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <h2>Src churn per sweep (rising = self-rework)</h2>
+    <svg id="churn" viewBox="0 0 800 200"></svg>
+  </div>
+  <div class="panel">
+    <h2>Theme recurrence (2+ hits triggers redesign)</h2>
+    <svg id="heat" viewBox="0 0 800 200"></svg>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Sweeps</h2>
+  <table class="sweeps">
+    <thead><tr>
+      <th class="num">#</th><th>Type</th><th>Range</th>
+      <th class="num">Src +/−</th><th class="num">Test +/−</th>
+      <th class="num">Opened</th><th class="num">Closed</th><th class="num">Open B/M/m</th><th>Gate</th>
+    </tr></thead>
+    <tbody id="sweepRows"></tbody>
+  </table>
+</div>
+
+</div>
+
+<script>
+const POLL_MS = 2000;
+const SEV = ["Blocker","Major","Minor"];
+const COL = { Blocker:"#f87171", Major:"#fbbf24", Minor:"#93c5fd" };
+let lastStamp = null;
+
+if (location.protocol === "file:") {
+  document.getElementById("filewarn").style.display = "block";
+  document.getElementById("alturl").textContent = "http://localhost:8791/";
+} else {
+  setInterval(tick, POLL_MS); tick();
+}
+
+const dataUrl = () => (location.pathname.endsWith(".html")
+  ? location.pathname.replace(/\.html$/, ".json")
+  : "/data.json") + "?t=" + Date.now();
+
+async function tick() {
+  try {
+    const r = await fetch(dataUrl(), { cache: "no-store" });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.generated_at === lastStamp) return;
+    lastStamp = d.generated_at;
+    render(d);
+    const p = document.getElementById("pulse");
+    p.classList.add("hot"); setTimeout(() => p.classList.remove("hot"), 1200);
+  } catch (e) { /* server down or json mid-write; next tick retries */ }
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const relAge = ts => {
+  const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+  if (s < 60) return Math.floor(s) + "s ago";
+  if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h " + Math.floor((s%3600)/60) + "m ago";
+  return Math.floor(s/86400) + "d ago";
+};
+
+function render(d) {
+  document.title = "◉ " + (d.repo || "review-sweep");
+  document.getElementById("title").textContent = "Review Sweep — " + (d.repo || "");
+  document.getElementById("updated").textContent = "sweep " + (d.sweeps.at(-1)?.n ?? 0) +
+    " · updated " + relAge(d.generated_at);
+
+  const ip = d.in_progress || null;
+  const live = document.getElementById("live");
+  const pulse = document.getElementById("pulse");
+  if (ip) {
+    const frac = (ip.fixes_total != null) ? ` (${ip.fixes_done||0}/${ip.fixes_total})` : "";
+    const swp = (ip.sweep != null) ? `sweep ${ip.sweep} ` : "";
+    const age = d.in_progress_since ? ` · set ${relAge(d.in_progress_since)}` : "";
+    live.innerHTML = `<span class="phase">⟳ ${swp}in progress — ${esc(ip.phase || "")}${frac}</span>` +
+      (ip.detail ? ` <span class="dim">${esc(ip.detail)}</span>` : "") +
+      (age ? ` <span class="dim">${age}</span>` : "");
+    live.style.display = "block";
+    pulse.classList.add("live");
+  } else {
+    live.style.display = "none";
+    pulse.classList.remove("live");
+  }
+
+  const cur = (ip?.open) ?? d.sweeps.at(-1)?.open ?? {Blocker:0,Major:0,Minor:0};
+  const total = SEV.reduce((s,k) => s + (cur[k]||0), 0);
+  document.getElementById("cB").textContent = cur.Blocker||0;
+  document.getElementById("cM").textContent = cur.Major||0;
+  document.getElementById("cN").textContent = cur.Minor||0;
+  document.getElementById("cT").textContent = total;
+
+  const totals = d.sweeps.map(s => SEV.reduce((t,k) => t + (s.open?.[k]||0), 0));
+  if (ip?.open) totals.push(SEV.reduce((t,k) => t + (ip.open[k]||0), 0));
+  const eta = computeEta(d.sweeps, total, totals.length - 1);
+  document.getElementById("cEta").textContent = eta.text;
+
+  const audited = (d.convergence_audit || "").endsWith("PASS");
+  const st = document.getElementById("status");
+  if (total === 0 && totals.length && audited) { st.textContent = "CONVERGED"; st.className = "converged"; }
+  else if (total === 0 && totals.length)       { st.textContent = "AUDIT PENDING"; st.className = "flat"; }
+  else if (eta.diverging)                      { st.textContent = "DIVERGING"; st.className = "diverging"; }
+  else if (eta.velocity > 0.05)                { st.textContent = "CONVERGING"; st.className = "converging"; }
+  else                                         { st.textContent = "FLAT"; st.className = "flat"; }
+
+  drawConvergence(d.sweeps, eta, ip);
+  drawChurn(d.sweeps);
+  drawHeat(d);
+  renderFeed(d.events);
+  renderSweeps(d.sweeps);
+}
+
+const DISCOVERY = new Set(["bootstrap", "audit", "reset"]);
+
+// Velocity-based ETA: average close-rate over the last 3 BURN-DOWN sweeps
+// (discovery events — bootstrap/audits — inject tranches, they don't regress work).
+// ETA = current open / velocity. Diverging = recent fix sweeps opened more than they closed.
+function computeEta(sweeps, total, anchorX) {
+  const fix = sweeps.filter(s => !DISCOVERY.has(s.type || "sweep"));
+  const recent = fix.slice(-3);
+  if (!recent.length) return { velocity: 0, text: "–", anchorX, anchorY: total };
+  const closed = recent.reduce((t,s) => t + (s.closed||0), 0);
+  const opened = recent.reduce((t,s) => t + (s.opened||0), 0);
+  const velocity = closed / recent.length;
+  const diverging = opened > closed && closed >= 0 && opened > 0;
+  if (velocity <= 0.05) return { velocity: 0, diverging, text: "∞", anchorX, anchorY: total };
+  const remaining = Math.max(0, Math.ceil(total / velocity));
+  return { velocity, diverging, xZero: anchorX + total / velocity,
+           anchorX, anchorY: total, text: remaining + (remaining ? "" : " ✓") };
+}
+
+function drawConvergence(sweeps, eta, ip) {
+  const svg = document.getElementById("conv");
+  const W=800, H=260, P={l:34,r:14,t:14,b:26};
+  const iw=W-P.l-P.r, ih=H-P.t-P.b;
+  const nBars = sweeps.length + (ip?.open ? 1 : 0);
+  const extra = (eta.xZero && isFinite(eta.xZero)) ? Math.min(eta.xZero, nBars+8) : nBars-1;
+  const xmax = Math.max(nBars-1, extra, 1);
+  const ymax = Math.max(1, ...sweeps.map(s => SEV.reduce((t,k)=>t+(s.open?.[k]||0),0)), ip?.open ? SEV.reduce((t,k)=>t+(ip.open[k]||0),0) : 0);
+  const X = i => P.l + (xmax ? i/xmax : 0) * iw;
+  const Y = v => P.t + ih - (v/ymax) * ih;
+  const bw = Math.min(46, iw/(xmax+1) * 0.62);
+  let bars = "";
+  sweeps.forEach((s,i) => {
+    let acc = 0;
+    SEV.forEach(k => {
+      const v = s.open?.[k]||0, y0=Y(acc), y1=Y(acc+v);
+      bars += `<rect class="bar" x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${Math.max(0,y0-y1)}" fill="${COL[k]}" rx="1"/>`;
+      acc += v;
+    });
+    bars += `<text class="lbl" x="${X(i)}" y="${H-8}" text-anchor="middle">${s.n}</text>`;
+    if (DISCOVERY.has(s.type || "sweep"))
+      bars += `<text x="${X(i)}" y="${Y(acc)-6}" text-anchor="middle" font-size="11" fill="#f59e0b">▲</text>`;
+  });
+  if (ip?.open) {
+    const i = sweeps.length;
+    let acc = 0;
+    SEV.forEach(k => {
+      const v = ip.open[k]||0, y0=Y(acc), y1=Y(acc+v);
+      bars += `<rect class="bar" x="${X(i)-bw/2}" y="${y1}" width="${bw}" height="${Math.max(0,y0-y1)}" fill="${COL[k]}" opacity=".4" stroke="${COL[k]}" stroke-dasharray="3 2" rx="1"/>`;
+      acc += v;
+    });
+    bars += `<text class="lbl" x="${X(i)}" y="${H-8}" text-anchor="middle">${ip.sweep}?</text>`;
+  }
+  let g = bars;
+  for (let i=0;i<=4;i++){ const v=ymax*i/4; g += `<line class="axis" x1="${P.l}" y1="${Y(v)}" x2="${W-P.r}" y2="${Y(v)}" opacity=".6"/><text class="lbl" x="4" y="${Y(v)+3}">${Math.round(v)}</text>`; }
+  if (eta.xZero && isFinite(eta.xZero) && eta.velocity > 0.05 && eta.anchorY > 0) {
+    const x0 = X(eta.anchorX), y0 = Y(eta.anchorY);
+    const x1 = X(Math.min(eta.xZero, xmax)), y1 = Y(0);
+    g += `<path class="proj" d="M ${x0} ${y0} L ${x1} ${y1}"/>`;
+    g += `<text class="lbl" x="${x1}" y="${Y(0)-6}" text-anchor="end" fill="#16a34a">zero @ sweep ${Math.ceil(eta.xZero)+1} (at current close rate)</text>`;
+  }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  fadeSwap(svg, g);
+}
+
+function drawChurn(sweeps) {
+  const svg = document.getElementById("churn");
+  const W=800, H=200, P={l:44,r:14,t:14,b:26};
+  const iw=W-P.l-P.r, ih=H-P.t-P.b;
+  const ymax = Math.max(1, ...sweeps.map(s => (s.src_add||0)+(s.src_del||0)));
+  const X = i => P.l + (sweeps.length>1 ? i/(sweeps.length-1) : .5) * iw;
+  const Y = v => P.t + ih - (v/ymax) * ih;
+  const bw = Math.min(40, iw/Math.max(1,sweeps.length) * 0.55);
+  let bars = "";
+  sweeps.forEach((s,i) => {
+    const a=s.src_add||0, del=s.src_del||0;
+    bars += `<rect class="bar" x="${X(i)-bw/2}" y="${Y(a)}" width="${bw}" height="${Y(0)-Y(a)}" fill="#4ade80" rx="1"/>`;
+    bars += `<rect class="bar" x="${X(i)-bw/2}" y="${Y(a)}" width="${bw}" height="${Y(a)-Y(a+del)}" fill="#f87171" opacity=".85" rx="1"/>`;
+    bars += `<text class="lbl" x="${X(i)}" y="${H-8}" text-anchor="middle">${s.n}</text>`;
+  });
+  let g = bars;
+  for (let i=0;i<=3;i++){ const v=ymax*i/3; g += `<line class="axis" x1="${P.l}" y1="${Y(v)}" x2="${W-P.r}" y2="${Y(v)}" opacity=".6"/><text class="lbl" x="4" y="${Y(v)+3}">${Math.round(v)}</text>`; }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  fadeSwap(svg, g);
+}
+
+function drawHeat(d) {
+  const svg = document.getElementById("heat");
+  const themes = Object.entries(d.themes || {}).sort((a,b) => b[1].length - a[1].length).slice(0,10);
+  const W=800, rowH=22, P={l:170,t:10};
+  const nS = Math.max(1, ...Object.values(d.themes||{}).flat(), d.sweeps.length);
+  const cw = Math.min(34, (W-P.l-10)/nS);
+  const H = P.t + themes.length*rowH + 18;
+  let g = "";
+  themes.forEach(([name, hits], r) => {
+    const y = P.t + r*rowH;
+    g += `<text class="lbl" x="${P.l-6}" y="${y+13}" text-anchor="end" fill="${hits.length>=2?'#b45309':'#94a3b8'}">${esc(name)}</text>`;
+    for (let s=1; s<=nS; s++) {
+      const on = hits.includes(s);
+      g += `<rect class="heatcell" x="${P.l+(s-1)*cw+2}" y="${y+3}" width="${cw-4}" height="${rowH-7}" rx="2"
+              fill="${on ? (hits.length>=2 ? '#fbbf24' : '#93c5fd') : '#f1f5f9'}"/>`;
+    }
+  });
+  for (let s=1; s<=nS; s++) g += `<text class="lbl" x="${P.l+(s-1)*cw+cw/2}" y="${H-4}" text-anchor="middle">${s}</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  fadeSwap(svg, g);
+}
+
+function eventRow(ev) {
+  const t = ev.type || "?";
+  let cls = "other", detail = "";
+  if (t === "fix_committed") {
+    cls = "fix";
+    detail = `fixed ${ev.fixed ?? "?"} — ${esc((ev.themes||[]).join(", "))}` +
+      (ev.sha ? ` <span class="dim">${esc(String(ev.sha).slice(0,8))}</span>` : "");
+  } else if (t === "delta_review") {
+    cls = "review";
+    detail = `delta review: opened ${ev.opened ?? "?"}` + (ev.reopened ? `, reopened ${ev.reopened}` : "");
+  } else if (t === "in_progress") {
+    cls = "progress";
+    const ipx = ev.in_progress;
+    detail = ipx && Object.keys(ipx).length
+      ? esc(`${ipx.phase || ""} — ${ipx.detail || ""}`)
+      : "live progress cleared";
+  } else if (t === "escalation") {
+    cls = "escalation";
+    detail = `escalation: ${esc(ev.theme || "")}`;
+  } else if (t === "audit") {
+    cls = "audit";
+    detail = `convergence audit: ${esc(ev.result || "")}`;
+  } else {
+    detail = esc(Object.entries(ev).filter(([k]) => !["type","ts"].includes(k))
+      .map(([k,v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" "));
+  }
+  const when = ev.ts
+    ? esc(new Date(ev.ts).toLocaleString([], {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})) +
+      ` · ${relAge(ev.ts)}`
+    : "";
+  return `<div class="frow"><span class="ftime">${when}</span><span class="chip ${cls}">${esc(t)}</span><span class="fdetail">${detail}</span></div>`;
+}
+
+function renderFeed(events) {
+  const feed = document.getElementById("feed");
+  if (!events || !events.length) { feed.innerHTML = '<span class="dim">no events yet</span>'; return; }
+  document.getElementById("feednote").textContent = `— ${events.length} most recent events`;
+  feed.innerHTML = events.slice().reverse().map(eventRow).join("");
+}
+
+function renderSweeps(sweeps) {
+  const pm = v => v > 0 ? `<span class="pos">+${v}</span>` : `<span class="neg">−${-v}</span>`;
+  document.getElementById("sweepRows").innerHTML = sweeps.slice().reverse().map(s => {
+    const gate = s.gate === "pass" ? '<span class="gate-pass">✓ pass</span>'
+               : `<span class="gate-skip">${esc(s.gate || "?")}</span>`;
+    const rng = esc((s.range || "").replace(/([0-9a-f]{7})[0-9a-f]{33}/g, "$1"));
+    return `<tr>
+      <td class="num">${s.n}</td>
+      <td><span class="chip ${esc(s.type || "sweep")}">${esc(s.type || "sweep")}</span></td>
+      <td class="range">${rng}</td>
+      <td class="num">${(s.src_add||0)+(s.src_del||0) ? pm(s.src_add||0)+" / "+pm(-(s.src_del||0)) : "—"}</td>
+      <td class="num">${(s.test_add||0)+(s.test_del||0) ? pm(s.test_add||0)+" / "+pm(-(s.test_del||0)) : "—"}</td>
+      <td class="num">${s.opened ?? 0}</td>
+      <td class="num">${s.closed ?? 0}</td>
+      <td class="num">${s.open?.Blocker||0}/${s.open?.Major||0}/${s.open?.Minor||0}</td>
+      <td>${gate}</td>
+    </tr>`;
+  }).join("");
+}
+
+function fadeSwap(svg, inner) {
+  svg.style.opacity = 0.25;
+  setTimeout(() => { svg.innerHTML = inner; svg.style.opacity = 1; }, 140);
+}
+</script>
+</body>
+</html>
