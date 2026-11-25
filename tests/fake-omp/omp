@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Stand-in for the parts of omp the installer uses, so the tests run where
+omp is not installed. Keeps its state as JSON in the agent directory.
+
+  omp config list --scope=global --json
+  omp config set <key> <json value>
+  omp config reset <key>
+  omp plugin list --json
+  omp plugin link <folder>
+  omp plugin uninstall <name>
+
+FAKE_OMP_FAIL names verbs ("set", "reset", "list", "link", "uninstall") that must fail.
+"""
+import json
+import os
+import sys
+
+agent = os.environ["PI_CODING_AGENT_DIR"]
+store = os.path.join(agent, "fake-omp.json")
+plugins = os.path.join(os.path.dirname(agent), "plugins", "node_modules")
+args = sys.argv[1:]
+if len(args) < 2 or args[0] not in ("config", "plugin"):
+    sys.exit("fake omp: only `config` and `plugin` are implemented")
+area, verb = args[0], args[1]
+if verb in os.environ.get("FAKE_OMP_FAIL", "").split(","):
+    sys.exit(f"fake omp: {verb} told to fail")
+try:
+    with open(store) as handle:
+        settings = json.load(handle)
+except FileNotFoundError:
+    settings = {}
+
+if area == "config":
+    if verb == "list":
+        print(json.dumps({key: {"value": value} for key, value in settings.items()}))
+    elif verb == "set":
+        settings[args[2]] = json.loads(args[3])
+    elif verb == "reset":
+        settings.pop(args[2], None)
+    else:
+        sys.exit(f"fake omp: unknown config verb {verb}")
+    if verb in ("set", "reset"):
+        os.makedirs(agent, exist_ok=True)
+        with open(store, "w") as handle:
+            json.dump(settings, handle)
+elif verb == "list":
+    # Like omp, a plugin whose folder is gone is not listed.
+    names = sorted(n for n in os.listdir(plugins) if os.path.exists(os.path.join(plugins, n))) \
+        if os.path.isdir(plugins) else []
+    print(json.dumps({"npm": [{"name": name, "path": os.path.join(plugins, name)} for name in names],
+                      "marketplace": []}))
+elif verb == "link":
+    with open(os.path.join(args[2], "package.json")) as handle:
+        name = json.load(handle)["name"]
+    os.makedirs(plugins, exist_ok=True)
+    if os.path.lexists(os.path.join(plugins, name)):
+        os.remove(os.path.join(plugins, name))
+    os.symlink(os.path.abspath(args[2]), os.path.join(plugins, name))
+elif verb == "uninstall":
+    if not os.path.exists(os.path.join(plugins, args[2])):  # like omp, also for one whose folder is gone
+        sys.exit(f"fake omp: {args[2]} is not installed")
+    os.remove(os.path.join(plugins, args[2]))
+else:
+    sys.exit(f"fake omp: unknown plugin verb {verb}")

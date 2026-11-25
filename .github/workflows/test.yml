@@ -1,0 +1,35 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Scripts parse
+        run: |
+          python3 --version
+          python3 -m py_compile omp-setup.py skills/review-sweep/review_sweep.py skills/continual-learning/continual_learning.py
+          node --check skills/tailscale-share/share.mjs
+          sh -n install-omp.sh
+          sh -n uninstall-omp.sh
+      # The latest omp, so a release that changes what the installer relies on
+      # (plugin loading, where it looks for skills) fails here. Without it the
+      # tests that need the real thing are skipped, and the rest still run.
+      - name: Install omp
+        continue-on-error: true
+        run: |
+          bun add --global @oh-my-pi/pi-coding-agent
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+          "$HOME/.bun/bin/omp" --version
+      - name: Installer and learning-state tests
+        run: python3 -m unittest discover -s tests -v
