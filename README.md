@@ -1,4 +1,4 @@
-# agent-skills
+# ship-it
 
 The skills behind a "ship it" workflow: a task goes from a clean checkout to a pull request with a converged review, a readable commit history, green checks and answered review threads. The `ship-it` chain works in any git repository and is not tied to one agent harness; the table below says where a skill is narrower than that.
 
@@ -7,8 +7,8 @@ The skills behind a "ship it" workflow: a task goes from a clean checkout to a p
 **With [omp](https://github.com/can1357/oh-my-pi):** clone it somewhere it can stay, and run one script.
 
 ```sh
-git clone git@github.com:jklmli/agent-skills.git
-cd agent-skills
+git clone https://github.com/jklmli/ship-it.git
+cd ship-it
 ./install-omp.sh
 
 # and, to choose the model the history rewrite runs on:
@@ -22,14 +22,14 @@ Nothing is copied. The script links the clone into omp as a plugin and into the 
 - **Uninstall:** `./uninstall-omp.sh`.
 - **Moved the clone?** Run `./install-omp.sh` again from its new place.
 
-**With another agent** (Claude Code, Cursor, Codex and the rest): the [skills CLI](https://github.com/vercel-labs/skills) installs the skills alone, without a clone, for anyone with access to the repository:
+**With another agent** (Claude Code, Cursor, Codex and the rest): the [skills CLI](https://github.com/vercel-labs/skills) installs the skills alone, without a clone:
 
 ```sh
 # every skill, user-level, for the agents you pick
-npx skills add jklmli/agent-skills --global --skill '*'
+npx skills add jklmli/ship-it --global --skill '*'
 
 # or only the ship-it chain, into the current project
-npx skills add jklmli/agent-skills --skill ship-it review-sweep review-code clean-commit changelog
+npx skills add jklmli/ship-it --skill ship-it review-sweep review-code clean-commit changelog
 ```
 
 The skills CLI replaces a skill of the same name without asking and keeps no copy. For Claude Code it installs into `$CLAUDE_CONFIG_DIR/skills` when that variable is set, as it is inside an [Orca](https://github.com/stablyai/orca) terminal, and into `~/.claude/skills` otherwise.
