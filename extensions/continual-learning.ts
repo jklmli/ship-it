@@ -33,6 +33,11 @@
  *   CONTINUAL_LEARNING_MIN_TURNS / CONTINUAL_LEARNING_MIN_MINUTES
  *   CONTINUAL_LEARNING_TRIAL_MODE / _TRIAL_MIN_TURNS / _TRIAL_MIN_MINUTES /
  *   _TRIAL_DURATION_MINUTES   (legacy CONTINUOUS_LEARNING_* also honored)
+ *
+ * Derived from the stop hook of Cursor's continual-learning plugin
+ * (https://github.com/cursor/plugins), Copyright (c) 2026 Cursor, MIT License:
+ * the cadence logic, state format, defaults and variable names are theirs.
+ * Their license is reproduced in THIRD_PARTY_NOTICES.md at the repository root.
  */
 
 import { spawnSync } from "node:child_process";

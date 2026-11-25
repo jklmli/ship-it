@@ -140,4 +140,4 @@ Nothing is written into the repository's tracked files except the commits you as
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The `continual-learning` hook is derived from Cursor's MIT-licensed plugin of the same name; its notice is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
