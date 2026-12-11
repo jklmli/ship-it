@@ -14,6 +14,8 @@ python3 "$SCRIPT" <verb>   # every verb prints JSON
 
 `/skill:review-code` below means: invoke the `review-code` skill, which ships in the same bundle as this one. Read it the way your harness loads skills.
 
+**Who reviews.** Every `/skill:review-code` pass (bootstrap, delta review, convergence audit) is delegated to a reviewer subagent when your harness has one (omp: the `reviewer` agent, never the default task agent); the orchestrator reviews inline only when the harness has no subagents. The agent that wrote a fix never reviews it. Give the reviewer the exact range, the `review-code` skill, and read-only scope; triage of what it returns stays with the orchestrator (step 5).
+
 | verb | does |
 |---|---|
 | `check` | **Run first, every sweep.** Creates the ledger if missing (`bootstrap_required: true`), verifies clean tree, checks the anchor is still an ancestor of HEAD (resets it and flags `anchor_reset` if not), reports merge-base, test/verify commands, and the `dashboard_url`. A ledger belongs to one branch: on a different branch `check` archives the old ledger and starts a fresh one (also `bootstrap_required: true`, with `archived` and `branch_note` saying what moved). |
@@ -71,7 +73,7 @@ Theme slugs are short stable labels reused across sweeps; a theme appearing in 2
 
 ## Done condition
 
-`python3 "$SCRIPT" done` is the /goal exit test (exit 0 iff converged). The fourth condition is agent-driven: when the other three first hold, run ONE final full-scope `/skill:review-code` (the **convergence audit** — an independent draw against bootstrap tunnel vision). Auditors get the ledger's Fixed and Deferred sections as context labeled "settled decisions — re-open only with new evidence of actual breakage": independence is for finding NEW problems, not re-litigating documented tradeoffs. Audit findings pass the same reachability triage as delta findings. If the audit opens findings, record `row type=audit …`, resume sweeps, re-audit next time. When it opens nothing: `event '{"type":"audit","result":"PASS"}'` and convergence is declared.
+`python3 "$SCRIPT" done` is the /goal exit test (exit 0 iff converged). The fourth condition is agent-driven: when the other three first hold, run ONE final full-scope `/skill:review-code` (the **convergence audit** — an independent draw against bootstrap tunnel vision). The audit runs in a **fresh reviewer instance**: a newly spawned reviewer subagent that has done no earlier review or fix on this ledger. Never continue, message, or reuse a reviewer from the bootstrap or a delta review, and never audit inline when subagents exist; a re-audit after reopened sweeps spawns another new one. Auditors get the ledger's Fixed and Deferred sections as context labeled "settled decisions — re-open only with new evidence of actual breakage": independence is for finding NEW problems, not re-litigating documented tradeoffs. Audit findings pass the same reachability triage as delta findings. If the audit opens findings, record `row type=audit …`, resume sweeps, re-audit next time. When it opens nothing: `event '{"type":"audit","result":"PASS"}'` and convergence is declared.
 
 ## Dashboard
 
