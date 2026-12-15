@@ -13,6 +13,9 @@ cd ship-it
 
 # and, to choose the model the history rewrite runs on:
 ./install-omp.sh --commit-model anthropic/claude-haiku-4-5
+
+# and, to choose the model reviews run on:
+./install-omp.sh --review-model anthropic/claude-haiku-4-5
 ```
 
 Nothing is copied. The script links the clone into omp as a plugin and into the skills folder other agents share, and sets omp up for it (see [omp setup](#omp-setup)). So:
@@ -98,6 +101,7 @@ The memory is per repository and per person. It starts empty in a new repository
 | Adds `AGENTS.md.local` to `contextFiles.extra` | omp loads the learned memory into every session. Other entries in the list are kept. |
 | Adds `AGENTS.md.local` to the global git ignore file | Skipped when git already ignores it. The file is the one `core.excludesfile` names, or `~/.config/git/ignore`. |
 | With `--commit-model <provider/model>`: sets `modelRoles.commit` | Other roles are kept. Without the flag it only reports the current model, or that none is set. |
+| With `--review-model <provider/model>`: sets `modelRoles.REVIEW`, and `reviewer: "@REVIEW"` in `task.agentModelOverrides` | The `reviewer` agent is omp's own, so its model is routed through a setting where `clean-commit` names its role in its own file. Every `reviewer` omp spawns then runs on the `REVIEW` role, in any project and not only in a review sweep. omp matches role names by case, so the role is `REVIEW` and not `review`. Other roles and other agents' entries are kept. Without the flag it only reports what the reviewer agent runs on. |
 
 Settings are read and written with `omp config`, never by editing `config.yml`, and only the global settings are touched, whatever directory the script runs from. When omp writes a setting it rewrites `config.yml` and drops comments in it; that happens only on a run that has something to change. `PI_CODING_AGENT_DIR` moves the agent directory, as it does for omp itself.
 
@@ -106,7 +110,7 @@ Settings are read and written with `omp config`, never by editing `config.yml`, 
 Everything the script changes goes into a receipt, `agent-skills.receipt.json` in the agent directory: the plugin it linked, each link it made, the settings entry it added, the ignore lines it appended. Something that was already in place is not in the receipt, because the script did not put it there.
 
 - **Something in the way** is left alone and named, and the script exits 1: a skill of the same name already in `~/.agents/skills`, a same-named skill, agent or hook in omp's own folders, an omp plugin of the same name from somewhere else. `--force` replaces it with a link to the bundle's, or for a hook moves it aside, and keeps what was there in `agent-skills-replaced/`, every time, so nothing is lost by forcing twice. The exception is a plugin of the same name: `--force` points omp at this clone and keeps no record of where it pointed before.
-- **Uninstall:** `./uninstall-omp.sh` undoes exactly what the receipt lists. It removes its links and puts back what each one first replaced, and unlinks the plugin. From the settings and the ignore file it takes out only its own entries: the rest of a list stays, a key it created is removed again, and the ignore file ends byte for byte as it was. The `commit` role returns to the model it had before. Whatever you changed since stays as you left it and is named: a link you replaced, or a `commit` model you set yourself.
+- **Uninstall:** `./uninstall-omp.sh` undoes exactly what the receipt lists. It removes its links and puts back what each one first replaced, and unlinks the plugin. From the settings and the ignore file it takes out only its own entries: the rest of a list stays, a key it created is removed again, and the ignore file ends byte for byte as it was. The `commit` and `REVIEW` roles, and the `reviewer` agent's entry, return to what they were before. Whatever you changed since stays as you left it and is named: a link you replaced, or a `commit` or review model you set yourself.
 
   One thing it removes that it did not create: a link in another agent's skills folder that pointed at an entry in `~/.agents/skills` it has just removed. Such a link would point at nothing.
 

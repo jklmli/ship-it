@@ -174,6 +174,57 @@ class Install(Sandbox):
         self.assertEqual(code, 0, out)
         self.assertEqual(before, (self.placed(), read(self.ignore), self.settings()))
 
+    def test_the_review_model_is_routed_through_a_role_and_put_back_exactly(self):
+        self.set_setting("modelRoles", {"smol": "small/model"})
+        self.set_setting("task.agentModelOverrides", {"scout": "@smol", "reviewer": "other/model"})
+        before = self.settings()
+
+        code, out = self.install("--review-model", "new/model")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.settings()["modelRoles"], {"smol": "small/model", "REVIEW": "new/model"})
+        self.assertEqual(self.settings()["task.agentModelOverrides"], {"scout": "@smol", "reviewer": "@REVIEW"})
+
+        receipt = self.receipt()
+        code, out = self.install("--review-model", "new/model")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(receipt, self.receipt())
+
+        code, out = self.install("--review-model", "newer/model")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.settings()["modelRoles"]["REVIEW"], "newer/model")
+        code, out = self.install()  # without the flag nothing is taken back
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.settings()["modelRoles"]["REVIEW"], "newer/model")
+
+        code, out = self.uninstall()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(before, self.settings())
+
+    def test_settings_the_roles_created_are_removed_whichever_run_made_them(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("task.agentModelOverrides", self.settings())
+        self.assertNotIn("modelRoles", self.settings())
+        self.assertEqual(self.install("--commit-model", "commit/model")[0], 0)
+        self.assertEqual(self.install("--review-model", "review/model")[0], 0)
+        self.assertEqual(self.settings()["modelRoles"], {"commit": "commit/model", "REVIEW": "review/model"})
+        self.assertEqual(self.settings()["task.agentModelOverrides"], {"reviewer": "@REVIEW"})
+
+        code, out = self.uninstall()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("task.agentModelOverrides", self.settings())
+        self.assertNotIn("modelRoles", self.settings())
+
+    def test_a_reviewer_model_changed_since_is_left_alone(self):
+        self.assertEqual(self.install("--review-model", "review/model")[0], 0)
+        self.set_setting("task.agentModelOverrides", {"reviewer": "mine/model"})
+
+        code, out = self.uninstall()
+        self.assertEqual(code, 0, out)
+        self.assertIn("which is not what this bundle set", out)
+        self.assertEqual(self.settings()["task.agentModelOverrides"], {"reviewer": "mine/model"})
+        self.assertNotIn("modelRoles", self.settings())
+
     def test_a_second_force_never_loses_what_it_replaces(self):
         place = os.path.join(self.shared, "ship-it")
         write(os.path.join(place, "SKILL.md"), "original\n")
@@ -317,6 +368,7 @@ class Install(Sandbox):
     def test_arguments_are_checked_before_anything_changes(self):
         self.assertEqual(self.install("--bogus")[0], 2)
         self.assertEqual(self.install("--commit-model", "")[0], 2)
+        self.assertEqual(self.install("--review-model", "")[0], 2)
         self.assertFalse(os.path.exists(self.shared))
 
 
