@@ -49,7 +49,13 @@ Confirm with `git status -sb` that HEAD is the new branch and that it sits on th
 
 ## 3. Commit what is there
 
-Before committing, read the `changelog` skill and do what it says: it decides whether this change gets an entry, and finds the repository's changelog or starts one. The entry goes into this same commit.
+Before committing, dispatch the `changelog` agent (where the harness has no agent by that name, a fresh subagent told to follow the `changelog` skill). It decides whether this change gets an entry, finds the repository's changelog or starts one, and writes the entry. Never write the entry yourself: the agent runs on the model chosen for prose.
+
+- Tell it the base as a commit hash: the output of `git merge-base HEAD <base>`.
+- Tell it what the branch is for, in the terms the user asked for it, and what the diff cannot show: what was reported as wrong, a number you measured, a step an operator must take.
+- Tell it the change is still uncommitted in the working tree, and not to stage or commit anything.
+
+When it returns, read the entry against what you did. A wrong fact goes back to the agent with the correction; the wording is not yours to redo. The entry goes into this same commit.
 
 One commit containing everything in scope, with an honest conventional-commit subject and a body saying what was broken and what changed. Do not split it or polish it: step 5 rewrites this history, and time spent here is thrown away.
 
@@ -68,7 +74,7 @@ What this flow adds on top of that skill:
 - **Prove each new test fails without the fix.** Break the code, watch the test fail, restore. Do this in a throwaway worktree or a copy when a watcher or dev server reads the file: editing it in place, even for a second, can leave the running process on the broken version.
 - **Triage as the sweep skill says.** Hedged, contrived and defense-in-depth findings go to Deferred with the reason. Do not fix them to make a reviewer happy; every fix restarts the audit.
 - **A finding that needs a product or design decision** is not yours to settle. Stop and ask.
-- **The changelog follows the fixes.** When a fix changes what the entry from step 3 describes, edit that entry in the same commit as the fix. The sweep itself never gets an entry.
+- **The changelog follows the fixes.** When a fix changes what the entry from step 3 describes, dispatch the `changelog` agent again before committing the fix, with the same base and what the fix changed. It rewrites the entry in place, and the rewrite goes into the same commit as the fix. Do not patch the entry yourself. The sweep itself never gets an entry.
 
 ## 5. Clean commit
 
@@ -120,7 +126,7 @@ Acting on what is outstanding:
 - **A reviewer replies again** on a thread you had answered: the thread is waiting on you again.
 - New commits keep the history clean: each one small, with a conventional subject, typechecking on its own.
 - **A push that changes what the screenshots show:** retake the affected "after" shots and update the PR body in the same step, so the description never shows a state the branch no longer has.
-- **A push that changes what the changelog entry describes:** edit the entry in the same commit, as the `changelog` skill says.
+- **A push that changes what the changelog entry describes:** dispatch the `changelog` agent to rewrite the entry before committing, as in step 4, and put the rewrite in the same commit.
 
 Stop and ask the user instead of looping when a reviewer asks for a product or design decision, or when the same check fails twice for a reason you cannot fix from this branch.
 

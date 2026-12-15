@@ -63,7 +63,7 @@ The skills CLI replaces a skill of the same name without asking and keeps no cop
 
 **From the agent harness**
 
-- Subagents. `ship-it` sends every review to an agent that did not write the change, and the history rewrite to another. omp has a built-in `reviewer` agent, and `install-omp.sh` adds `clean-commit`. In a harness without those names the skills fall back to a fresh subagent that reads `review-code` or `clean-commit`. With no subagents at all the flow still runs, but the reviews are no longer independent.
+- Subagents. `ship-it` sends every review to an agent that did not write the change, the changelog entry to another, and the history rewrite to a third. omp has a built-in `reviewer` agent, and `install-omp.sh` adds `changelog` and `clean-commit`. In a harness without those names the skills fall back to a fresh subagent that reads `review-code`, `changelog` or `clean-commit`. With no subagents at all the flow still runs, but the reviews are no longer independent.
 - A browser the agent can drive, signed in to GitHub, for the one step `gh` cannot do: attaching before and after screenshots to a PR. Without it, a PR for a visible change goes out without screenshots.
 - Port 8791 on localhost, free, for the `review-sweep` dashboard.
 
@@ -95,7 +95,7 @@ The memory is per repository and per person. It starts empty in a new repository
 
 | Step | What it changes |
 |---|---|
-| Links the clone into omp as a plugin (`omp plugin link`) | omp loads the plugin's `skills/`, its `agents/clean-commit.md` and its `extensions/continual-learning.ts` from the clone. The agent is what `ship-it` dispatches for the history rewrite; it runs on the `commit` model role, so the rewrite can use a cheaper model than the main session. The extension is the `session_stop` hook that triggers `continual-learning`. |
+| Links the clone into omp as a plugin (`omp plugin link`) | omp loads the plugin's `skills/`, its `agents/clean-commit.md` and `agents/changelog.md`, and its `extensions/continual-learning.ts` from the clone. `clean-commit` is what `ship-it` dispatches for the history rewrite; it runs on the `commit` model role, so the rewrite can use a cheaper model than the main session. `changelog` is what `ship-it` dispatches to write the changelog entry, and to rewrite it when a later fix changes what it describes; it runs on the `COPYWRITE` model role, so the prose can come from a different model than the code. The extension is the `session_stop` hook that triggers `continual-learning`. |
 | Links each skill into `~/.agents/skills/` | The folder agents share. An agent whose own skills folder links into it, which is how the skills CLI sets agents up, gets the clone's skills too. |
 | Checks that omp will load them, and only them | omp loads one skill, and one agent, per name, and looks in its own `skills/` and `agents/` folders before a plugin's. Something of the same name there means the bundle's is not the one in use: the script names it and exits 1. With `--force` it replaces it with a link to the bundle's and keeps the old one. Hooks are different: omp runs every one it finds, so a `continual-learning.ts` in its own `extensions/` folder would run beside the plugin's. That is named too, and `--force` moves it aside. (A plugin outranks Claude Code's skills folder, so nothing there gets in the way.) |
 | Adds `AGENTS.md.local` to `contextFiles.extra` | omp loads the learned memory into every session. Other entries in the list are kept. |
