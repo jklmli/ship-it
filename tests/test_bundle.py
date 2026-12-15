@@ -215,6 +215,21 @@ class Install(Sandbox):
         self.assertNotIn("task.agentModelOverrides", self.settings())
         self.assertNotIn("modelRoles", self.settings())
 
+    def test_the_copywrite_model_is_set_and_put_back_exactly(self):
+        self.set_setting("modelRoles", {"COPYWRITE": "old/model", "smol": "small/model"})
+        before = self.settings()
+
+        code, out = self.install("--copywrite-model", "new/model")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.settings()["modelRoles"], {"COPYWRITE": "new/model", "smol": "small/model"})
+        code, out = self.install()  # without the flag nothing is taken back
+        self.assertEqual(code, 0, out)
+        self.assertIn("COPYWRITE role runs on new/model", out)
+
+        code, out = self.uninstall()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(before, self.settings())
+
     def test_a_reviewer_model_changed_since_is_left_alone(self):
         self.assertEqual(self.install("--review-model", "review/model")[0], 0)
         self.set_setting("task.agentModelOverrides", {"reviewer": "mine/model"})
@@ -369,6 +384,7 @@ class Install(Sandbox):
         self.assertEqual(self.install("--bogus")[0], 2)
         self.assertEqual(self.install("--commit-model", "")[0], 2)
         self.assertEqual(self.install("--review-model", "")[0], 2)
+        self.assertEqual(self.install("--copywrite-model", "")[0], 2)
         self.assertFalse(os.path.exists(self.shared))
 
 
