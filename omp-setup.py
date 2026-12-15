@@ -8,7 +8,7 @@ any of those links is an edit in the repository.
 
 Install does six things, and checks each before changing anything:
   1. links the clone into omp as a plugin, which gives omp the skills, the
-     clean-commit task agent and the continual-learning hook
+     clean-commit and changelog task agents and the continual-learning hook
   2. links each skill into ~/.agents/skills, the folder other agents share
   3. adds AGENTS.md.local to the files omp loads into every session
   4. keeps AGENTS.md.local out of git, through the global ignore file
