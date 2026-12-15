@@ -6,7 +6,7 @@ Nothing is copied. The clone is the installed copy: omp and every other agent
 reach it through links, so `git pull` is the update and an edit made through
 any of those links is an edit in the repository.
 
-Install does six things, and checks each before changing anything:
+Install does seven things, and checks each before changing anything:
   1. links the clone into omp as a plugin, which gives omp the skills, the
      clean-commit and changelog task agents and the continual-learning hook
   2. links each skill into ~/.agents/skills, the folder other agents share
@@ -15,6 +15,8 @@ Install does six things, and checks each before changing anything:
   5. reports the model the `commit` role uses, and sets it when asked
   6. reports the model omp's `reviewer` agent uses, and when asked sets the
      `REVIEW` role and points that agent at it
+  7. reports the model the `COPYWRITE` role uses, which the changelog agent
+     runs on, and sets it when asked
 
 Everything install changes is written to a receipt in omp's agent directory:
 the plugin it linked, each link it made, the settings entry it added, the
@@ -43,6 +45,7 @@ IGNORES = (  # pattern, and a path it must cover
 )
 OVERRIDES = "task.agentModelOverrides"  # omp: agent name -> the model, or "@role", it runs on
 REVIEW_ROLE = "REVIEW"  # omp matches role names by case
+COPYWRITE_ROLE = "COPYWRITE"  # agents/changelog.md names it
 JUNK = ("__pycache__", ".DS_Store")
 PARTS = ("plugin", "links", "moved", "settings", "ignore")
 
@@ -377,7 +380,7 @@ def remove_dangling_links(gone):
             say("removed", f"{link} (a link to it)")
 
 
-# ---------- 3, 5 and 6. omp settings, through omp's own config command ----------
+# ---------- 3, 5, 6 and 7. omp settings, through omp's own config command ----------
 
 def read_settings(what):
     """The global layer only: a project's .omp/config.yml in the directory this
@@ -457,7 +460,7 @@ def unset_entries(receipt, settings, key, entries):
     return True
 
 
-def install_settings(receipt, commit_model, review_model):
+def install_settings(receipt, commit_model, review_model, copywrite_model):
     settings = read_settings("omp settings")
     if settings is None:
         return
@@ -499,6 +502,16 @@ def install_settings(receipt, commit_model, review_model):
         say("NOTE", "omp's reviewer agent runs on omp's default for it; pick the model reviews "
                     "run on with --review-model <provider/model>")
 
+    current = (settings.get("modelRoles") or {}).get(COPYWRITE_ROLE)
+    if copywrite_model:
+        set_entry(receipt, settings, "modelRoles", COPYWRITE_ROLE, copywrite_model,
+                  f"{COPYWRITE_ROLE} role", f"{COPYWRITE_ROLE} role runs on {copywrite_model}")
+    elif current:
+        say("up to date", f"{COPYWRITE_ROLE} role runs on {current}")
+    else:
+        say("NOTE", f"the {COPYWRITE_ROLE} role has no model, so the changelog agent runs on whatever "
+                    "omp falls back to; pick one with --copywrite-model <provider/model>")
+
 
 def uninstall_settings(receipt):
     """Takes out only what install put in. A key install created, and that would
@@ -525,7 +538,8 @@ def uninstall_settings(receipt):
     if not unset_entries(receipt, settings, OVERRIDES, (("reviewer", "omp's reviewer agent", "omp's default"),)):
         return
     unset_entries(receipt, settings, "modelRoles", (
-        ("commit", "commit role", "no model"), (REVIEW_ROLE, f"{REVIEW_ROLE} role", "no model")))
+        ("commit", "commit role", "no model"), (REVIEW_ROLE, f"{REVIEW_ROLE} role", "no model"),
+        (COPYWRITE_ROLE, f"{COPYWRITE_ROLE} role", "no model")))
 
 
 # ---------- 4. global git ignore ----------
@@ -634,7 +648,7 @@ def install(args):
         install_plugin(receipt, args.force)
         install_links(receipt, args.force)
         install_moved(receipt, args.force)
-        install_settings(receipt, args.commit_model, args.review_model)
+        install_settings(receipt, args.commit_model, args.review_model, args.copywrite_model)
         install_ignores(receipt)
     finally:
         save_receipt(receipt)
@@ -669,10 +683,12 @@ def main():
                            help="the model the clean-commit agent runs on")
     installer.add_argument("--review-model", metavar="<provider/model>",
                            help="the model omp's reviewer agent runs on, through the `REVIEW` role")
+    installer.add_argument("--copywrite-model", metavar="<provider/model>",
+                           help="the model the changelog agent runs on")
     installer.set_defaults(run=install)
     verbs.add_parser("uninstall").set_defaults(run=uninstall)
     args = parser.parse_args()
-    for flag in ("commit_model", "review_model"):
+    for flag in ("commit_model", "review_model", "copywrite_model"):
         if getattr(args, flag, None) == "":
             parser.error(f"--{flag.replace('_', '-')} needs a model, such as anthropic/claude-haiku-4-5")
     args.run(args)

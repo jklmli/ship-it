@@ -7,6 +7,7 @@
 #   ./install-omp.sh --force                   replace it with a link, keeping the old one for uninstall
 #   ./install-omp.sh --commit-model <model>    set the model the clean-commit agent runs on
 #   ./install-omp.sh --review-model <model>    set the model omp's reviewer agent runs on
+#   ./install-omp.sh --copywrite-model <model> set the model the changelog agent runs on
 #
 # ./uninstall-omp.sh undoes exactly what this did.
 command -v python3 >/dev/null 2>&1 || { echo "FAILED      python3 is not on PATH" >&2; exit 1; }
