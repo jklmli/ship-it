@@ -10,6 +10,8 @@ Takes a task to a pull request with every check green and every review thread an
 
 Stop and ask the user only when a step below says to. Otherwise carry on until step 7's exit conditions hold. Step 8, the merge, is not part of that run: it happens only when the user asks for it.
 
+**Dispatching a named agent.** Steps 3 to 5 hand work to the `changelog`, `reviewer` and `clean-commit` agents. Where the harness has the agent, name it in the dispatch itself (in omp, `agent: "changelog"` inside the task item). A task sent with no agent name goes to the general-purpose agent without any error: it runs on the wrong model, has to find and read the skill itself, and took minutes over a changelog entry the `changelog` agent writes in seconds. Check which agent the harness says is running the task as soon as it shows one, and again on the result; if the harness has the agent the step asked for and another one ran, stop it, undo whatever it wrote (a changelog entry, a `<branch>-clean` branch, uncommitted edits) so the checkout is as it was before the dispatch, and dispatch again. Where the harness has no agent by that name, the fresh subagent each step allows instead is the right dispatch, and there is nothing to check.
+
 ## 0. Fetch and find the base
 
 These are the first commands of the flow, before reading code, investigating or editing:
