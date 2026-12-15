@@ -1,7 +1,7 @@
 {
   "name": "agent-skills",
   "version": "0.1.0",
-  "description": "The ship-it workflow for coding agents: skills, a clean-commit task agent and a continual-learning hook.",
+  "description": "The ship-it workflow for coding agents: skills, clean-commit and changelog task agents and a continual-learning hook.",
   "license": "MIT",
   "keywords": ["pi-package"],
   "pi": {
