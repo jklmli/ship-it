@@ -287,7 +287,7 @@ class Install(Sandbox):
         write(hook, read(os.path.join(ROOT, "extensions", "continual-learning.ts")))  # would run twice
         shutil.copytree(os.path.join(ROOT, "skills", "review-code"), same)  # same today, stale after a pull
         os.symlink("/nowhere/at/all", os.path.join(self.agent, "skills", "changelog"))  # omp skips it
-        write(os.path.join(self.claude, "skills", "changelog", "SKILL.md"), "claude's own, which the plugin outranks\n")
+        write(os.path.join(self.claude, "skills", "changelog", "SKILL.md"), "claude's own, which omp does not read\n")
 
         code, out = self.install()
         self.assertEqual(code, 1, out)
@@ -456,18 +456,21 @@ class InstallWithRealOmp(Install):
         path = header[header.index("/"):].rstrip("]")
         self.assertEqual(os.path.realpath(path), os.path.join(ROOT, "skills", "ship-it", "SKILL.md"))
 
-    def test_omp_prefers_its_own_folder_then_a_plugin_then_claude_then_the_shared_one(self):
+    def test_omp_prefers_its_own_folder_then_a_plugin_then_the_shared_one_and_skips_claudes(self):
         """The installer relies on this order: it stands in for same-named things
-        in omp's own folders, and for nothing in Claude Code's. An omp release
-        that changes the order must fail here, not silently in someone's setup."""
+        in omp's own folders, and for nothing in Claude Code's, which omp does
+        not read. An omp release that changes the order must fail here, not
+        silently in someone's setup."""
         def probe(folder, label):
             write(os.path.join(folder, "zzprobe", "SKILL.md"),
                   f"---\nname: zzprobe\ndescription: probe. Use when probing.\n---\n\nFROM {label}\n")
 
+        probe(os.path.join(self.claude, "skills"), "CLAUDE")  # where CLAUDE_CONFIG_DIR points
+        probe(os.path.join(self.home, ".claude", "skills"), "CLAUDE")  # and where it is without one
+        self.assertIn("Unknown skill", self.loaded("zzprobe"))
+        self.assertIn("Unknown skill", self.loaded("zzprobe", env={"CLAUDE_CONFIG_DIR": None}))
         probe(self.shared, "SHARED")
         self.assertIn("FROM SHARED", self.loaded("zzprobe"))
-        probe(os.path.join(self.claude, "skills"), "CLAUDE")
-        self.assertIn("FROM CLAUDE", self.loaded("zzprobe"))
         plugin = os.path.join(self.home, "probe-plugin")
         # omp reads a plugin's skills folder only when its manifest declares an extension.
         write(os.path.join(plugin, "noop.ts"), "export default function noop(): void {}\n")
