@@ -82,7 +82,9 @@ class Sandbox(unittest.TestCase):
         }
 
     def run_in(self, *command, env=None):
-        done = subprocess.run(command, capture_output=True, text=True, env={**self.env, **(env or {})}, cwd=self.home)
+        """`env` adds to the sandbox's environment; a value of None takes the variable out."""
+        merged = {key: value for key, value in {**self.env, **(env or {})}.items() if value is not None}
+        done = subprocess.run(command, capture_output=True, text=True, env=merged, cwd=self.home)
         return done.returncode, done.stdout + done.stderr
 
     def install(self, *args, bundle=ROOT, env=None):
@@ -445,8 +447,8 @@ class InstallWithFailingOmp(Sandbox):
 class InstallWithRealOmp(Install):
     real_omp = True
 
-    def loaded(self, name):
-        return self.run_in("omp", "read", f"skill://{name}")[1]
+    def loaded(self, name, env=None):
+        return self.run_in("omp", "read", f"skill://{name}", env=env)[1]
 
     def test_omp_loads_the_skills_from_the_clone(self):
         self.assertEqual(self.install()[0], 0)
