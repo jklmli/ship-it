@@ -11,6 +11,11 @@ agent in the dispatch itself (in omp, `agent: "changelog"` inside the task item)
 `changelog`, `reviewer` and `clean-commit` agents, and to check which agent the result names
 and dispatch again when it is the wrong one.
 
+**changelog: only the top of an existing changelog is read** -- the skill said to read the
+three newest entries, and an agent following it paged through a 537 KB, 5,771-line
+changelog before writing anything. It now reads from the top of the file to the end of the
+first section that holds an entry and stops there, whatever the file's size.
+
 **CI: the bundle test checks omp's current skill lookup order** -- CI failed on every pull
 request because the test expected skills in `~/.claude/skills` to outrank those in
 `~/.agents/skills`. The test now checks that omp looks in its own folder first, then
