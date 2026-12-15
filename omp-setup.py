@@ -397,6 +397,62 @@ def write_setting(key, value):
     return done.returncode == 0
 
 
+def set_entry(receipt, settings, key, name, value, what, label):
+    """Puts one entry into a settings record, keeping the others. `settings` is
+    updated too, so a second entry under the same key builds on the first.
+    True when the entry is in place."""
+    record = settings.get(key) or {}
+    current = record.get(name)
+    if current == value:
+        say("up to date", label)
+        return True
+    if not write_setting(key, {**record, name: value}):
+        fail(f"{what} (omp refused the setting {key})")
+        return False
+    mine = receipt["settings"].get(f"{key}.{name}")
+    if mine and mine.get("set") == current:  # ours already: keep what was there before the first
+        mine["set"] = value
+    else:
+        receipt["settings"][f"{key}.{name}"] = {
+            "set": value, "previous": current, "key_was_absent": key not in settings}
+    settings[key] = {**record, name: value}
+    say("set", label)
+    return True
+
+
+def unset_entries(receipt, settings, key, entries):
+    """Takes this bundle's entries out of one settings record in a single write,
+    each back to what it replaced. `entries` is (name, what it is, what to call
+    having nothing). False when omp refused, and the receipt is kept."""
+    mine = {name: receipt["settings"].get(f"{key}.{name}") for name, _, _ in entries}
+    if not any(mine.values()):
+        return True
+    record = dict(settings.get(key) or {})
+    lines = []
+    for name, what, nothing in entries:
+        entry = mine[name]
+        if not entry:
+            continue
+        if record.get(name) != entry["set"]:
+            lines.append(("left", f"{what} runs on {record.get(name)}, which is not what this bundle set"))
+            continue
+        if entry["previous"]:
+            record[name] = entry["previous"]
+        else:
+            del record[name]
+        lines.append(("unset", f"{what} is back to {entry['previous'] or nothing}"))
+    if any(status == "unset" for status, _ in lines):
+        created = any(entry.get("key_was_absent") for entry in mine.values() if entry)
+        if not write_setting(key, record or (None if created else {})):
+            fail(f"{' and '.join(what for name, what, _ in entries if mine[name])} (omp refused the setting {key})")
+            return False
+    for status, text in lines:
+        say(status, text)
+    for name in mine:
+        receipt["settings"].pop(f"{key}.{name}", None)
+    return True
+
+
 def install_settings(receipt, commit_model):
     settings = read_settings("omp settings")
     if settings is None:
@@ -412,26 +468,15 @@ def install_settings(receipt, commit_model):
     else:
         fail(f"{label} (omp refused the setting contextFiles.extra)")
 
-    roles = settings.get("modelRoles") or {}
-    current = roles.get("commit")
-    if not commit_model:
-        if current:
-            say("up to date", f"commit role runs on {current}")
-        else:
-            say("NOTE", "the commit role has no model, so the clean-commit agent runs on whatever "
-                        "omp falls back to; pick one with --commit-model <provider/model>")
-    elif current == commit_model:
-        say("up to date", f"commit role runs on {commit_model}")
-    elif write_setting("modelRoles", {**roles, "commit": commit_model}):
-        mine = receipt["settings"].get("modelRoles.commit")
-        if mine and mine.get("set") == current:  # ours already: keep what was there before the first
-            mine["set"] = commit_model
-        else:
-            receipt["settings"]["modelRoles.commit"] = {
-                "set": commit_model, "previous": current, "key_was_absent": "modelRoles" not in settings}
-        say("set", f"commit role runs on {commit_model}")
+    current = (settings.get("modelRoles") or {}).get("commit")
+    if commit_model:
+        set_entry(receipt, settings, "modelRoles", "commit", commit_model,
+                  "commit role", f"commit role runs on {commit_model}")
+    elif current:
+        say("up to date", f"commit role runs on {current}")
     else:
-        fail("commit role (omp refused the setting modelRoles)")
+        say("NOTE", "the commit role has no model, so the clean-commit agent runs on whatever "
+                    "omp falls back to; pick one with --commit-model <provider/model>")
 
 
 def uninstall_settings(receipt):
@@ -455,21 +500,7 @@ def uninstall_settings(receipt):
                 return
             say("unset", label)
         del receipt["settings"]["contextFiles.extra"]
-    mine = receipt["settings"].get("modelRoles.commit")
-    if mine:
-        roles = dict(settings.get("modelRoles") or {})
-        if roles.get("commit") != mine["set"]:
-            say("left", f"commit role runs on {roles.get('commit')}, which is not what this bundle set")
-        else:
-            if mine["previous"]:
-                roles["commit"] = mine["previous"]
-            else:
-                del roles["commit"]
-            if not write_setting("modelRoles", roles or (None if mine.get("key_was_absent") else {})):
-                fail("commit role (omp refused the setting modelRoles)")
-                return
-            say("unset", f"commit role is back to {mine['previous'] or 'no model'}")
-        del receipt["settings"]["modelRoles.commit"]
+    unset_entries(receipt, settings, "modelRoles", (("commit", "commit role", "no model"),))
 
 
 # ---------- 4. global git ignore ----------
