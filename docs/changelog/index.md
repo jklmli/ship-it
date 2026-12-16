@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-16
+
+**ship-it: pull request screenshots are saved under /tmp** -- the screenshots step did not
+say where to save the images uploaded to a pull request, and an agent following it kept
+leaving them in the user's `~/Downloads` folder. The skill now says to save them in a
+directory under `/tmp` named for the branch, never in the repository, to leave them there
+after the upload (the system clears `/tmp` by itself, and the user may want to open them
+for a while), and to give the directory's path in the final report. The browser upload
+reads files from `/tmp`: a text file and a PNG written there were uploaded into a page and
+read back identical.
+
 ## 2026-12-15
 
 **ship-it: the changelog, reviewer and clean-commit agents are named in the dispatch** --
