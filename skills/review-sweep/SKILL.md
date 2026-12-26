@@ -14,7 +14,7 @@ python3 "$SCRIPT" <verb>   # every verb prints JSON
 
 `/skill:review-code` below means: invoke the `review-code` skill, which ships in the same bundle as this one. Read it the way your harness loads skills.
 
-**Who reviews.** Every `/skill:review-code` pass (bootstrap, delta review, convergence audit) is delegated to a reviewer subagent when your harness has one (omp: the `reviewer` agent, never the default task agent); the orchestrator reviews inline only when the harness has no subagents. The agent that wrote a fix never reviews it. Give the reviewer the exact range, the `review-code` skill, and read-only scope; triage of what it returns stays with the orchestrator (step 5).
+**Who reviews.** Every `/skill:review-code` pass (bootstrap, delta review, convergence audit) is delegated to a reviewer subagent when your harness has one (omp: the `reviewer` agent, never the default task agent); the orchestrator reviews inline only when the harness has no subagents. The agent that wrote a fix never reviews it. The brief is a plain `/skill:review-code` request: the exact range, the skill, the instruction to leave the checkout unchanged, and for an audit the ledger's settled decisions (see Done condition). Never describe how the code behaves. A reviewer checks the code against your description, so a case you described wrongly or left out goes unchecked. Triage of what it returns stays with the orchestrator (step 5).
 
 | verb | does |
 |---|---|

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-25
+
+**omp: the reviewer agent can run code** -- omp's built-in `reviewer` may only read git
+history, so every review in a sweep was done by reading, and an agent that ran the code
+afterwards found two more bugs. A new extension, `extensions/reviewer-runs-code.ts`, replaces
+that rule: the reviewer may run tests, the type checker and scratch scripts, but not edit the
+checkout. It rebuilds the agent from the running omp's own copy at each session start, so omp's
+updates to the reviewer still arrive. A `reviewer.md` you wrote yourself is left alone, and
+`uninstall-omp.sh` deletes the generated one.
+
+**review-sweep: a reviewer's brief no longer describes how the code behaves** -- a sweep passed
+six full audits, then the pull request's review bot found that an unfinished job was priced on
+blocks it never read. Every brief had said the code did this only for finished jobs, so no
+reviewer checked the other case. A brief is now a plain `review-code` request: the range, the
+skill, and for an audit the ledger's settled decisions. `ship-it` said to tell the reviewer what
+the branch is for, and no longer does.
+
 ## 2026-12-16
 
 **ship-it: pull request screenshots are saved under /tmp** -- the screenshots step did not

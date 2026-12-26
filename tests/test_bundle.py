@@ -561,3 +561,85 @@ await handlers["session_stop"]({{}}, {{ cwd, sessionManager: {{ getSessionFile: 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(BUN, "bun is not installed")
+class Reviewer(Sandbox):
+    """The extension builds omp's reviewer from the copy omp itself exports."""
+
+    EXTENSION = os.path.join(ROOT, "extensions", "reviewer-runs-code.ts")
+    RULE = "Bash read-only: `git diff`, `git log`. NEVER edit files or trigger builds."
+    SHIPPED = f"---\nname: reviewer\ndescription: Reviews.\n---\n\nFind bugs.\n\n{RULE}\n"
+
+    def setUp(self):
+        super().setUp()
+        self.target = os.path.join(self.agent, "agents", "reviewer.md")
+        self.shipped = os.path.join(self.home, "shipped.md")
+        self.omp = os.path.join(self.home, "omp-with-agents")
+        write(self.shipped, self.SHIPPED)
+        write(self.omp, f"""#!/bin/sh
+case "$1 $2" in
+  "config path") echo "$PI_CODING_AGENT_DIR" ;;
+  "agents unpack") cp "{self.shipped}" "$4/reviewer.md" ;;
+  *) exit 2 ;;
+esac
+""")
+        os.chmod(self.omp, 0o755)
+
+    def update(self, omp=None):
+        driver = os.path.join(self.home, "update.ts")
+        write(driver, f"""
+import {{ updateReviewer }} from {json.dumps(self.EXTENSION)};
+console.log(await updateReviewer(process.argv[2]) ?? "");
+""")
+        code, out = self.run_in(BUN, "run", driver, omp or self.omp)
+        self.assertEqual(code, 0, out)
+        return out.strip()
+
+    def test_the_rule_is_replaced_and_omps_updates_come_through(self):
+        self.assertEqual(self.update(), "")
+        first = read(self.target)
+        self.assertNotIn("read-only", first)
+        self.assertIn("Run code to check what you find", first)
+        self.assertIn("Find bugs.", first)
+        written = os.stat(self.target).st_mtime_ns
+        self.assertEqual(self.update(), "")
+        self.assertEqual(os.stat(self.target).st_mtime_ns, written)  # nothing new, nothing written
+
+        write(self.shipped, self.SHIPPED.replace("Find bugs.", "Find worse bugs."))
+        self.assertEqual(self.update(), "")
+        self.assertIn("Find worse bugs.", read(self.target))
+        self.assertEqual(os.listdir(os.path.dirname(self.target)), ["reviewer.md"])
+
+    def test_a_reworded_rule_warns_and_changes_nothing(self):
+        write(self.shipped, self.SHIPPED.replace(self.RULE, "Only look."))
+        self.assertIn("no longer has the read-only rule", self.update())
+        self.assertFalse(os.path.exists(self.target))
+        write(self.shipped, self.SHIPPED)
+        self.update()
+        before = read(self.target)
+        write(self.shipped, self.SHIPPED.replace(self.RULE, "Only look."))
+        self.assertIn("last generated reviewer stays in use", self.update().replace("The last", "last"))
+        self.assertEqual(read(self.target), before)
+
+    def test_a_reviewer_of_the_users_own_is_never_touched(self):
+        write(self.target, "---\nname: reviewer\ndescription: mine\n---\n")
+        self.assertEqual(self.update(), "")
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(self.uninstall()[0], 0)
+        self.assertEqual(read(self.target), "---\nname: reviewer\ndescription: mine\n---\n")
+
+    def test_uninstall_deletes_the_generated_reviewer(self):
+        self.assertEqual(self.install()[0], 0)
+        self.update()
+        code, out = self.uninstall()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.exists(os.path.dirname(self.target)))
+
+    @unittest.skipUnless(REAL_OMP, "omp is not installed")
+    def test_the_installed_omp_still_ships_the_rule(self):
+        """An omp release that rewords it must fail here, not only warn in a session."""
+        self.assertEqual(self.update(REAL_OMP), "")
+        text = read(self.target)
+        self.assertIn("Run code to check what you find", text)
+        self.assertNotIn("trigger builds", text)

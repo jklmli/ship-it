@@ -69,7 +69,7 @@ Read the `review-sweep` skill and follow it exactly. It keeps sweeping until its
 
 What this flow adds on top of that skill:
 
-- **Reviews are independent.** Every delta review of real code and every audit goes to a reviewer subagent that did not write the change (the built-in `reviewer` agent where the harness has one, otherwise a fresh subagent told to follow the `review-code` skill). Reviewing your own diff finds what you already knew. Give it the diff range, what the branch is for, the ledger's Fixed and Deferred sections labelled as settled, and the constraints in the next bullet. A delta that is only a comment or a rename you may review yourself.
+- **Reviews are independent.** Every delta review of real code and every audit goes to a reviewer subagent that did not write the change (the built-in `reviewer` agent where the harness has one, otherwise a fresh subagent told to follow the `review-code` skill). Reviewing your own diff finds what you already knew. Give it the diff range, the ledger's Fixed and Deferred sections labelled as settled, and the constraints in the next bullet. Never describe how the code behaves (`review-sweep` says why). A delta that is only a comment or a rename you may review yourself.
 - **Reviewers and fixers do not disturb running processes.** Tell every subagent not to start, stop or signal dev servers, and not to run builds that write into a directory a running process uses.
 - **Run the gate before trusting a review.** Run the ledger's test command right after the first commit. A broken test suite is a Blocker the reviewer should not have to find.
 - **Reproduce before fixing.** For each finding that claims a behaviour, make it happen first. A fix for something you only inferred cannot be shown to work.
